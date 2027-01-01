@@ -1,6 +1,5 @@
 :root {
   --paper: #f6f3ec;
-  --paper-deep: #efeae0;
   --line: #ded8cc;
   --ink: #1c1b18;
   --stone: #6b665e;
@@ -90,6 +89,16 @@ h1 {
   font-size: clamp(32px, 5vw, 48px);
   line-height: 1.25;
   letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+h1:focus {
+  outline: none;
+}
+
+h1:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 3px;
 }
 
 .lead,
@@ -158,6 +167,7 @@ h1 {
   font-family: var(--sans);
   font-size: 18px;
   outline: none;
+  overflow-wrap: anywhere;
 }
 
 .numbers input {
@@ -229,6 +239,7 @@ input:focus-visible {
   font-size: 20px;
   font-weight: 400;
   line-height: 2;
+  overflow-wrap: anywhere;
 }
 
 .moving {
@@ -281,12 +292,13 @@ input:focus-visible {
   border-top: 1px solid var(--line);
   color: var(--stone);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 15px;
   line-height: 1.8;
 }
 
 .summary p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .mobile-break {

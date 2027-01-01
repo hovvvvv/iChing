@@ -1,3 +1,4 @@
+import { escapeHtml } from "./escape";
 import type { LineBit } from "./trigrams";
 
 export interface HexagramSvgOptions {
@@ -16,7 +17,7 @@ const LEFT = 20;
 export function renderHexagramSvg(options: HexagramSvgOptions): string {
   const { lines, movingLine, title } = options;
   const parts: string[] = [
-    `<svg class="hexagram-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeXml(title)}" xmlns="http://www.w3.org/2000/svg">`,
+    `<svg class="hexagram-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeHtml(title)}" xmlns="http://www.w3.org/2000/svg">`,
   ];
 
   for (let visualIndex = 0; visualIndex < 6; visualIndex += 1) {
@@ -49,12 +50,4 @@ export function renderHexagramSvg(options: HexagramSvgOptions): string {
 
   parts.push("</svg>");
   return parts.join("");
-}
-
-function escapeXml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }

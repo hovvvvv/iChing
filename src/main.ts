@@ -1,10 +1,12 @@
 import "./style.css";
 import { castHexagram, describeFigure, type CastResult } from "./casting";
+import { escapeHtml } from "./escape";
 import { formatTrigram } from "./trigrams";
 import { renderHexagramSvg } from "./hexagram-svg";
 import { validateCastInput, type FieldErrors } from "./validation";
 
 type Step = "reverence" | "input" | "result";
+type FieldName = keyof FieldErrors;
 
 interface AppState {
   step: Step;
@@ -16,6 +18,8 @@ interface AppState {
   errors: FieldErrors;
   result: CastResult | null;
 }
+
+const FIELD_ORDER: FieldName[] = ["name", "question", "num1", "num2", "num3"];
 
 const state: AppState = {
   step: "reverence",
@@ -40,7 +44,7 @@ function stepIndex(step: Step): string {
   return "03  /  03";
 }
 
-function render(): void {
+function render(focus: "step" | "first-error" | "none" = "none"): void {
   app.innerHTML = `
     <div class="page">
       <header class="masthead">
@@ -53,13 +57,18 @@ function render(): void {
     </div>
   `;
   bindEvents();
+  if (focus === "first-error") {
+    focusFirstError();
+  } else if (focus === "step") {
+    focusCurrentStep();
+  }
 }
 
 function renderReverence(): string {
   return `
     <section class="panel" data-step="reverence">
       <p class="kicker">起卦之前</p>
-      <h1>如臨父母</h1>
+      <h1 tabindex="-1" data-step-heading>如臨父母</h1>
       <p class="lead">無有師保，如臨父母。此程式意在閣下困惑時，以易經義理提供善意的啟示。</p>
       <p class="lead">占筮並非心理測驗，占筮者必須心存敬畏，並謹守以下三個原則：</p>
       <ol class="principle-list">
@@ -74,40 +83,44 @@ function renderReverence(): string {
   `;
 }
 
+function fieldAttrs(name: FieldName): string {
+  const error = state.errors[name];
+  if (!error) {
+    return "";
+  }
+  return ` aria-invalid="true" aria-describedby="${name}-error"`;
+}
+
+function renderField(
+  name: FieldName,
+  label: string,
+  value: string,
+  extra = "",
+): string {
+  const error = state.errors[name] ?? "";
+  return `
+    <div class="field">
+      <label for="${name}">${label}</label>
+      <input id="${name}" name="${name}" value="${escapeHtml(value)}"${extra}${fieldAttrs(name)} />
+      <p class="error" id="${name}-error" data-error="${name}">${escapeHtml(error)}</p>
+    </div>
+  `;
+}
+
 function renderInput(): string {
   return `
     <section class="panel" data-step="input">
       <p class="kicker">誠心發問</p>
-      <h1>寫下姓名、<br class="mobile-break" />所問、與三個數</h1>
+      <h1 tabindex="-1" data-step-heading>寫下姓名、<br class="mobile-break" />所問、與三個數</h1>
       <p class="note">請先想妥問題，再寫下三個三位正整數。第一個數成內卦，第二個數成外卦，第三個數定動爻。</p>
       <form class="form" data-form="cast" novalidate>
-        <div class="field">
-          <label for="name">閣下姓名</label>
-          <input id="name" name="name" autocomplete="name" value="${escapeAttr(state.name)}" />
-          <p class="error" data-error="name">${state.errors.name ?? ""}</p>
-        </div>
-        <div class="field">
-          <label for="question">所問何事</label>
-          <input id="question" name="question" value="${escapeAttr(state.question)}" />
-          <p class="error" data-error="question">${state.errors.question ?? ""}</p>
-        </div>
+        ${renderField("name", "閣下姓名", state.name, ' autocomplete="name"')}
+        ${renderField("question", "所問何事", state.question)}
         <fieldset class="numbers">
           <legend class="sr-only">三個三位正整數</legend>
-          <div class="field">
-            <label for="num1">第一數 · 內卦</label>
-            <input id="num1" name="num1" inputmode="numeric" maxlength="4" value="${escapeAttr(state.num1)}" />
-            <p class="error" data-error="num1">${state.errors.num1 ?? ""}</p>
-          </div>
-          <div class="field">
-            <label for="num2">第二數 · 外卦</label>
-            <input id="num2" name="num2" inputmode="numeric" maxlength="4" value="${escapeAttr(state.num2)}" />
-            <p class="error" data-error="num2">${state.errors.num2 ?? ""}</p>
-          </div>
-          <div class="field">
-            <label for="num3">第三數 · 動爻</label>
-            <input id="num3" name="num3" inputmode="numeric" maxlength="4" value="${escapeAttr(state.num3)}" />
-            <p class="error" data-error="num3">${state.errors.num3 ?? ""}</p>
-          </div>
+          ${renderField("num1", "第一數 · 內卦", state.num1, ' inputmode="numeric"')}
+          ${renderField("num2", "第二數 · 外卦", state.num2, ' inputmode="numeric"')}
+          ${renderField("num3", "第三數 · 動爻", state.num3, ' inputmode="numeric"')}
         </fieldset>
         <div class="actions">
           <button type="submit">起卦</button>
@@ -122,7 +135,7 @@ function renderResult(result: CastResult): string {
   return `
     <section class="panel" data-step="result">
       <p class="kicker">卦成</p>
-      <h1>${escapeHtml(result.primary.hexagram.name)} 之 ${escapeHtml(result.relating.hexagram.name)}</h1>
+      <h1 tabindex="-1" data-step-heading>${escapeHtml(result.primary.hexagram.name)} 之 ${escapeHtml(result.relating.hexagram.name)}</h1>
       <blockquote class="prayer">${escapeHtml(result.prayer)}</blockquote>
       <p class="moving">動爻　<strong>${escapeHtml(result.movingLineName)}</strong>　${escapeHtml(linePlace(result.movingLine))}（${escapeHtml(result.movingLineChange)}）</p>
       <div class="compare">
@@ -171,13 +184,13 @@ function linePlace(movingLine: number): string {
 function bindEvents(): void {
   app.querySelector("[data-action='begin']")?.addEventListener("click", () => {
     state.step = "input";
-    render();
+    render("step");
   });
 
   app.querySelector("[data-action='back']")?.addEventListener("click", () => {
     captureForm();
     state.step = "reverence";
-    render();
+    render("step");
   });
 
   app.querySelector("[data-action='reset']")?.addEventListener("click", () => {
@@ -187,7 +200,7 @@ function bindEvents(): void {
     state.num3 = "";
     state.errors = {};
     state.result = null;
-    render();
+    render("step");
   });
 
   const form = app.querySelector<HTMLFormElement>("[data-form='cast']");
@@ -203,7 +216,7 @@ function bindEvents(): void {
     });
     if (!checked.ok) {
       state.errors = checked.errors;
-      render();
+      render("first-error");
       return;
     }
     state.errors = {};
@@ -217,7 +230,7 @@ function bindEvents(): void {
       checked.value.question,
     );
     state.step = "result";
-    render();
+    render("step");
     window.scrollTo({ top: 0, behavior: "auto" });
   });
 }
@@ -233,16 +246,21 @@ function captureForm(): void {
   state.num3 = String(data.get("num3") ?? "");
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+function focusFirstError(): void {
+  const first = FIELD_ORDER.find((field) => state.errors[field]);
+  if (!first) {
+    focusCurrentStep();
+    return;
+  }
+  app.querySelector<HTMLInputElement>(`#${first}`)?.focus();
 }
 
-function escapeAttr(value: string): string {
-  return escapeHtml(value);
+function focusCurrentStep(): void {
+  if (state.step === "input") {
+    app.querySelector<HTMLInputElement>("#name")?.focus();
+    return;
+  }
+  app.querySelector<HTMLElement>("[data-step-heading]")?.focus();
 }
 
 render();
