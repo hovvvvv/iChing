@@ -162,7 +162,7 @@ function renderResult(result: CastResult): string {
       <div class="actions">
         <button type="button" data-action="reset">重新起卦</button>
       </div>
-      <p class="footer-note">卦辭與義理請自行閱讀所附易學網原文。此處只呈現起卦結果；如需解讀，可複製解卦 Prompt 至 Grok。</p>
+      <p class="footer-note">卦辭與義理請自行閱讀所附易學網原文。此處只呈現起卦結果；如需解讀，可複製解卦 Prompt 至 Grok 或 Gemini。</p>
     </section>
   `;
 }
@@ -177,7 +177,7 @@ function renderPromptSection(result: CastResult): string {
   return `
       <section class="prompt-panel" data-prompt-panel>
         <p class="kicker">AI 解卦 Prompt</p>
-        <p class="prompt-lead">以下 Prompt 已鎖定本次本卦、動爻與變卦。複製後可貼到 Grok，請其依卦象作克制解讀。</p>
+        <p class="prompt-lead">以下 Prompt 已鎖定本次本卦、動爻與變卦。複製後可貼到 Grok 或 Gemini，請其依卦象作克制解讀。</p>
         <div class="actions prompt-actions">
           <button type="button" data-action="copy-prompt">複製解卦 Prompt</button>
           <button
@@ -188,6 +188,7 @@ function renderPromptSection(result: CastResult): string {
             aria-controls="prompt-preview"
           >${expanded ? "收合預覽" : "展開預覽"}</button>
           <a class="prompt-link" href="https://grok.com" target="_blank" rel="noopener noreferrer">前往 Grok</a>
+          <a class="prompt-link" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">前往 Gemini</a>
         </div>
         <p class="copy-status" data-copy-status aria-live="polite">${escapeHtml(state.copyStatus)}</p>
         <pre
