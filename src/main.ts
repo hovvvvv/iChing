@@ -1,8 +1,10 @@
 import "./style.css";
 import { castHexagram, describeFigure, type CastResult } from "./casting";
+import { copyPlainText, selectPreviewText } from "./clipboard";
 import { escapeHtml } from "./escape";
 import { formatTrigram } from "./trigrams";
 import { renderHexagramSvg } from "./hexagram-svg";
+import { buildGrokPrompt, linePlace } from "./prompt";
 import { validateCastInput, type FieldErrors } from "./validation";
 
 type Step = "reverence" | "input" | "result";
@@ -17,6 +19,8 @@ interface AppState {
   num3: string;
   errors: FieldErrors;
   result: CastResult | null;
+  promptExpanded: boolean;
+  copyStatus: string;
 }
 
 const FIELD_ORDER: FieldName[] = ["name", "question", "num1", "num2", "num3"];
@@ -30,7 +34,11 @@ const state: AppState = {
   num3: "",
   errors: {},
   result: null,
+  promptExpanded: false,
+  copyStatus: "",
 };
+
+let copyStatusTimer: number | undefined;
 
 const appElement = document.querySelector<HTMLDivElement>("#app");
 if (!appElement) {
@@ -150,11 +158,45 @@ function renderResult(result: CastResult): string {
         <p>本卦 ${describeFigure(result.primary)}</p>
         <p>變卦 ${describeFigure(result.relating)}</p>
       </div>
+      ${renderPromptSection(result)}
       <div class="actions">
         <button type="button" data-action="reset">重新起卦</button>
       </div>
-      <p class="footer-note">卦辭與義理請自行閱讀所附易學網原文。此處只呈現起卦結果，不作解斷。</p>
+      <p class="footer-note">卦辭與義理請自行閱讀所附易學網原文。此處只呈現起卦結果；如需解讀，可複製解卦 Prompt 至 Grok。</p>
     </section>
+  `;
+}
+
+function currentPrompt(result: CastResult): string {
+  return buildGrokPrompt(result, state.question);
+}
+
+function renderPromptSection(result: CastResult): string {
+  const prompt = currentPrompt(result);
+  const expanded = state.promptExpanded;
+  return `
+      <section class="prompt-panel" data-prompt-panel>
+        <p class="kicker">AI 解卦 Prompt</p>
+        <p class="prompt-lead">以下 Prompt 已鎖定本次本卦、動爻與變卦。複製後可貼到 Grok，請其依卦象作克制解讀。</p>
+        <div class="actions prompt-actions">
+          <button type="button" data-action="copy-prompt">複製解卦 Prompt</button>
+          <button
+            type="button"
+            class="secondary"
+            data-action="toggle-prompt"
+            aria-expanded="${expanded ? "true" : "false"}"
+            aria-controls="prompt-preview"
+          >${expanded ? "收合預覽" : "展開預覽"}</button>
+          <a class="prompt-link" href="https://grok.com" target="_blank" rel="noopener noreferrer">前往 Grok</a>
+        </div>
+        <p class="copy-status" data-copy-status aria-live="polite">${escapeHtml(state.copyStatus)}</p>
+        <pre
+          id="prompt-preview"
+          class="prompt-preview"
+          data-prompt-preview
+          ${expanded ? "" : "hidden"}
+        >${escapeHtml(prompt)}</pre>
+      </section>
   `;
 }
 
@@ -177,10 +219,6 @@ function renderFigure(label: string, result: CastResult, primary: boolean): stri
   `;
 }
 
-function linePlace(movingLine: number): string {
-  return ["初爻", "二爻", "三爻", "四爻", "五爻", "上爻"][movingLine - 1] ?? "";
-}
-
 function bindEvents(): void {
   app.querySelector("[data-action='begin']")?.addEventListener("click", () => {
     state.step = "input";
@@ -200,7 +238,20 @@ function bindEvents(): void {
     state.num3 = "";
     state.errors = {};
     state.result = null;
+    state.promptExpanded = false;
+    state.copyStatus = "";
+    window.clearTimeout(copyStatusTimer);
     render("step");
+  });
+
+  app.querySelector("[data-action='toggle-prompt']")?.addEventListener("click", () => {
+    state.promptExpanded = !state.promptExpanded;
+    render();
+    app.querySelector<HTMLButtonElement>("[data-action='toggle-prompt']")?.focus();
+  });
+
+  app.querySelector("[data-action='copy-prompt']")?.addEventListener("click", () => {
+    void copyCurrentPrompt();
   });
 
   const form = app.querySelector<HTMLFormElement>("[data-form='cast']");
@@ -230,9 +281,53 @@ function bindEvents(): void {
       checked.value.question,
     );
     state.step = "result";
+    state.promptExpanded = false;
+    state.copyStatus = "";
+    window.clearTimeout(copyStatusTimer);
     render("step");
     window.scrollTo({ top: 0, behavior: "auto" });
   });
+}
+
+function setCopyStatus(message: string, persist = false): void {
+  state.copyStatus = message;
+  const status = app.querySelector<HTMLElement>("[data-copy-status]");
+  if (status) {
+    status.textContent = message;
+  }
+  window.clearTimeout(copyStatusTimer);
+  if (!persist && message) {
+    copyStatusTimer = window.setTimeout(() => {
+      state.copyStatus = "";
+      const live = app.querySelector<HTMLElement>("[data-copy-status]");
+      if (live) {
+        live.textContent = "";
+      }
+    }, 4000);
+  }
+}
+
+async function copyCurrentPrompt(): Promise<void> {
+  if (!state.result) {
+    return;
+  }
+  const prompt = currentPrompt(state.result);
+  const outcome = await copyPlainText(prompt);
+  if (outcome === "copied") {
+    setCopyStatus("已複製");
+    return;
+  }
+
+  if (!state.promptExpanded) {
+    state.promptExpanded = true;
+    render();
+  }
+  const preview = app.querySelector<HTMLElement>("[data-prompt-preview]");
+  if (preview) {
+    preview.hidden = false;
+    selectPreviewText(preview);
+  }
+  setCopyStatus("請手動複製已選取的預覽文字", true);
 }
 
 function captureForm(): void {
